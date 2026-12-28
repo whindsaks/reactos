@@ -52,6 +52,7 @@ extern void func_ShellExecuteEx(void);
 extern void func_ShellExecuteW(void);
 extern void func_ShellFolder(void);
 extern void func_ShellHook(void);
+extern void func_ShellImageList(void);
 extern void func_ShellItemArray(void);
 extern void func_ShellState(void);
 extern void func_SHGetAttributesFromDataObject(void);
@@ -121,6 +122,7 @@ const struct test winetest_testlist[] =
     //{ "ShellExecuteW", func_ShellExecuteW }, Broke on Windows
     { "ShellFolder", func_ShellFolder },
     { "ShellHook", func_ShellHook },
+    { "ShellImageList", func_ShellImageList },
     { "ShellItemArray", func_ShellItemArray },
     { "ShellState", func_ShellState },
     { "SHGetAttributesFromDataObject", func_SHGetAttributesFromDataObject },

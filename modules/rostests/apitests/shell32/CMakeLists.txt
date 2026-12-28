@@ -54,6 +54,7 @@ list(APPEND SOURCE
     #ShellExecuteW.cpp # Broke on Windows
     ShellFolder.cpp
     ShellHook.cpp
+    ShellImageList.cpp
     ShellInfo.cpp
     ShellItemArray.cpp
     ShellState.cpp
