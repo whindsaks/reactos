@@ -17,17 +17,44 @@ CCopyMoveToMenu::CCopyMoveToMenu() :
 {
 }
 
+static DWORD
+QueryDropTargetDragEffect(IDropTarget &DT, IDataObject *pDO, DWORD Query, DWORD State)
+{
+    POINTL pt = {};
+    if (FAILED(DT.DragEnter(pDO, State, pt, &Query)))
+        return 0;
+    DT.DragLeave();
+    return Query;
+}
+
+static BOOL
+CanDropOnFolder(LPCITEMIDLIST pidlAbs, IDataObject *pDO, BOOL CopyOp)
+{
+    CComPtr<IShellFolder> pSF;
+    if (FAILED(SHBindToObject(NULL, pidlAbs, NULL, IID_PPV_ARG(IShellFolder, &pSF))))
+        return FALSE;
+    CComPtr<IDropTarget> pDT;
+    if (FAILED(pSF->CreateViewObject(NULL, IID_PPV_ARG(IDropTarget, &pDT))))
+        return FALSE;
+    DWORD Effect = CopyOp ? DROPEFFECT_COPY : DROPEFFECT_MOVE;
+    DWORD State = CopyOp ? (MK_CONTROL | MK_LBUTTON) : (MK_SHIFT | MK_LBUTTON);
+    return (QueryDropTargetDragEffect(*pDT, pDO, Effect, State) & Effect) != 0;
+}
+
 static BOOL
 IsValidTarget(CCopyMoveToMenu *pThis, LPCITEMIDLIST pidl)
 {
+    if (pThis->GetFileOp() != FO_COPY && ILIsEqual(pidl, pThis->m_pidlFolder))
+        return FALSE; // Can't move to the folder the item is already in
+
+    // The destination must support the operation (this will disallow My Computer etc.)
+    if (!CanDropOnFolder(pidl, pThis->GetDataObject(), pThis->GetFileOp() == FO_COPY))
+        return FALSE;
+
+    // FIXME: Remove this when the operation is changed from SHFileOperation to a drop
     WCHAR szPath[MAX_PATH];
-
-    if (ILIsEqual(pidl, pThis->m_pidlFolder))
-        return pThis->GetFileOp() == FO_COPY;
-
     szPath[0] = UNICODE_NULL;
-    SHGetPathFromIDListW(pidl, szPath);
-    return _ILIsDesktop(pidl) || PathFileExistsW(szPath);
+    return _ILIsDesktop(pidl) || (SHGetPathFromIDListW(pidl, szPath) && PathFileExistsW(szPath));
 }
 
 static LRESULT CALLBACK
@@ -193,7 +220,6 @@ DoGetFileTitle(const CIDA *pCIDA, CStringW& strTitle)
 
 HRESULT CCopyMoveToMenu::DoAction(LPCMINVOKECOMMANDINFO lpici)
 {
-    WCHAR wszPath[MAX_PATH];
     TRACE("(%p)\n", lpici);
 
     CDataObjectHIDA pCIDA(m_pDataObject);
@@ -202,12 +228,6 @@ HRESULT CCopyMoveToMenu::DoAction(LPCMINVOKECOMMANDINFO lpici)
     {
         ERR("Failed to get CIDA, %#x\n", hr);
         return hr;
-    }
-
-    if (!SHGetPathFromIDListW(m_pidlFolder, wszPath))
-    {
-        ERR("SHGetPathFromIDListW failed\n");
-        return E_FAIL;
     }
 
     CStringW strFileTitle;

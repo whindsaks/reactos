@@ -622,7 +622,7 @@ static void _SetOperationTexts(FILE_OPERATION *op, LPCWSTR src, LPCWSTR dest) {
     }
 
     FormatMessageW(FORMAT_MESSAGE_FROM_STRING|FORMAT_MESSAGE_ARGUMENT_ARRAY,
-                   op->szBuilderString, 0, 0, szFinalString, sizeof(szFinalString), (va_list*)args);
+                   op->szBuilderString, 0, 0, szFinalString, _countof(szFinalString), (va_list*)args);
 
     op->progress->SetLine(1, fileSpecS, false, NULL);
     op->progress->SetLine(2, szFinalString, false, NULL);

@@ -433,12 +433,12 @@ HRESULT WINAPI CFSDropTarget::DragEnter(IDataObject *pDataObject,
         WCHAR wstrFirstFile[MAX_PATH];
         if (DragQueryFileW((HDROP)medium.hGlobal, 0, wstrFirstFile, _countof(wstrFirstFile)))
         {
-            if (!PathIsSameDrive(wstrFirstFile, m_sPathTarget) && m_dwDefaultEffect != D_LINK)
+            if ((m_AllowedEffects & DROPEFFECT_COPY) && !PathIsSameDrive(wstrFirstFile, m_sPathTarget) && m_dwDefaultEffect != D_LINK)
             {
-                m_dwDefaultEffect = DROPEFFECT_COPY;
+                m_dwDefaultEffect = DROPEFFECT_COPY; // Cross-volume, default to copy
             }
 
-            if (!bAnyKeyMod && PathIsDriveRoot(wstrFirstFile) && (m_AllowedEffects & DROPEFFECT_LINK))
+            if ((m_AllowedEffects & DROPEFFECT_LINK) && !bAnyKeyMod && PathIsDriveRoot(wstrFirstFile))
             {
                 m_dwDefaultEffect = DROPEFFECT_LINK; // Don't copy a drive by default
             }
