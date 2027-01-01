@@ -575,7 +575,7 @@ SHGetItemFromDataObject(
     if (!pdtobj)
         return E_INVALIDARG;
 
-    fmt.cfFormat = (CLIPFORMAT)RegisterClipboardFormatW(CFSTR_SHELLIDLISTW);
+    fmt.cfFormat = (CLIPFORMAT)GetShellIdlistCF();
     fmt.ptd = NULL;
     fmt.dwAspect = DVASPECT_CONTENT;
     fmt.lindex = -1;

@@ -169,7 +169,7 @@ HRESULT CFSDropTarget::Initialize(LPWSTR PathTarget)
     if (!PathTarget)
         return E_UNEXPECTED;
 
-    m_cfShellIDList = RegisterClipboardFormatW(CFSTR_SHELLIDLIST);
+    m_cfShellIDList = GetShellIdlistCF();
     if (!m_cfShellIDList)
         return E_FAIL;
 

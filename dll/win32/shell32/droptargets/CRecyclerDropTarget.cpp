@@ -105,7 +105,7 @@ class CRecyclerDropTarget :
         CRecyclerDropTarget()
         {
             fAcceptFmt = FALSE;
-            cfShellIDList = RegisterClipboardFormatW(CFSTR_SHELLIDLIST);
+            cfShellIDList = GetShellIdlistCF();
         }
 
         STDMETHODIMP

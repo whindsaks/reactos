@@ -198,7 +198,7 @@ HRESULT WINAPI CIDLDataObj::Initialize(HWND hwndOwner, PCIDLIST_ABSOLUTE pMyPidl
         return E_OUTOFMEMORY;
     }
 
-    m_cfShellIDList = RegisterClipboardFormatW(CFSTR_SHELLIDLIST);
+    m_cfShellIDList = GetShellIdlistCF();
 
     FORMATETC Format = { (CLIPFORMAT)m_cfShellIDList, NULL, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
     STGMEDIUM medium = {0};

@@ -552,7 +552,7 @@ HasClipboardData()
         TRACE("pDataObj=%p\n", pDataObj.p);
 
         /* Set the FORMATETC structure*/
-        InitFormatEtc(formatetc, RegisterClipboardFormatW(CFSTR_SHELLIDLIST), TYMED_HGLOBAL);
+        InitFormatEtc(formatetc, GetShellIdlistCF(), TYMED_HGLOBAL);
         bRet = SUCCEEDED(pDataObj->QueryGetData(&formatetc));
     }
 
@@ -1065,7 +1065,7 @@ HRESULT CDefaultContextMenu::DoPaste(LPCMINVOKECOMMANDINFOEX lpcmi, BOOL bLink)
 
     FORMATETC formatetc2;
     STGMEDIUM medium2;
-    InitFormatEtc(formatetc2, RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT), TYMED_HGLOBAL);
+    InitFormatEtc(formatetc2, GetPreferredDropEffectCF(), TYMED_HGLOBAL);
 
     DWORD dwKey= 0;
 
@@ -1155,15 +1155,17 @@ HRESULT CDefaultContextMenu::DoCopyOrCut(LPCMINVOKECOMMANDINFOEX lpcmi, BOOL bCo
         return hr;
 
     FORMATETC formatetc;
-    InitFormatEtc(formatetc, RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT), TYMED_HGLOBAL);
+    InitFormatEtc(formatetc, GetPreferredDropEffectCF(), TYMED_HGLOBAL);
     STGMEDIUM medium = {0};
     medium.tymed = TYMED_HGLOBAL;
     medium.hGlobal = GlobalAlloc(GHND, sizeof(DWORD));
     DWORD* pdwFlag = (DWORD*)GlobalLock(medium.hGlobal);
     if (pdwFlag)
-        *pdwFlag = bCopy ? DROPEFFECT_COPY : DROPEFFECT_MOVE;
+        *pdwFlag = bCopy ? (DROPEFFECT_COPY | DROPEFFECT_LINK) : DROPEFFECT_MOVE;
     GlobalUnlock(medium.hGlobal);
-    m_pDataObj->SetData(&formatetc, &medium, TRUE);
+    hr = pdwFlag ? m_pDataObj->SetData(&formatetc, &medium, TRUE) : E_NOTIMPL;
+    if (hr == E_NOTIMPL)
+        ReleaseStgMedium(&medium);
 
     CComPtr<IShellFolderView> psfv;
     if (SUCCEEDED(IUnknown_QueryService(m_site, SID_SFolderView, IID_PPV_ARG(IShellFolderView, &psfv))))

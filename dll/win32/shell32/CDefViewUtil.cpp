@@ -41,6 +41,45 @@ FolderViewModeToShellViewId(UINT FVM)
     return FVM < _countof(vids) ? vids[FVM] : NULL;
 }
 
+static UINT
+GetDragEnterEffect(IDropTarget &DT, IDataObject &DO, DWORD Query)
+{
+    POINTL pt = {};
+    if (!Query || FAILED(DT.DragEnter(&DO, MK_RBUTTON, pt, &Query)))
+        return 0;
+    DT.DragLeave();
+    return Query;
+}
+
+static UINT
+GetDropTargetEffect(IDropTarget &DT, IDataObject &DO, UINT PreferredDropEffect)
+{
+    UINT result = GetDragEnterEffect(DT, DO, (PreferredDropEffect & (DROPEFFECT_MOVE | DROPEFFECT_COPY)));
+    return result | GetDragEnterEffect(DT, DO, (PreferredDropEffect & (DROPEFFECT_LINK)));
+}
+
+static UINT
+GetDropTargetEffect(IDropTarget *pDT)
+{
+    CComPtr<IDataObject> pDO;
+    if (pDT && SUCCEEDED(OleGetClipboard(&pDO)))
+    {
+        UINT preferred = DataObj_GetDWORD(pDO, GetPreferredDropEffectCF(), DROPEFFECT_COPY | DROPEFFECT_LINK);
+        return GetDropTargetEffect(*pDT, *pDO, preferred);
+    }
+    return 0;
+}
+
+void
+UpdatePasteMenuCommands(HMENU hMenu, IShellFolder *pSF)
+{
+    CComPtr<IDropTarget> pDT;
+    HRESULT hr = pSF ? pSF->CreateViewObject(NULL, IID_PPV_ARG(IDropTarget, &pDT)) : E_FAIL;
+    UINT effect = SUCCEEDED(hr) ? GetDropTargetEffect(pDT) : 0;
+    ::EnableMenuItem(hMenu, FCIDM_SHVIEW_INSERT, (effect & (DROPEFFECT_COPY | DROPEFFECT_MOVE)) ? MF_ENABLED : MF_GRAYED);
+    ::EnableMenuItem(hMenu, FCIDM_SHVIEW_INSERTLINK, (effect & (DROPEFFECT_LINK)) ? MF_ENABLED : MF_GRAYED);
+}
+
 // This class adapts the legacy function callback to work as an IShellFolderViewCB
 class CShellFolderViewCBWrapper :
     public CComObjectRootEx<CComMultiThreadModelNoCS>,

@@ -3052,7 +3052,8 @@ LRESULT CDefView::OnInitMenuPopup(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL 
 
     HMENU hViewMenu = GetSubmenuByID(m_hMenu, FCIDM_MENU_VIEW);
 
-    if (GetSelections() == 0)
+    UINT selCount = GetSelections();
+    if (selCount == 0)
     {
         ::EnableMenuItem(hmenu, FCIDM_SHVIEW_CUT, MF_GRAYED);
         ::EnableMenuItem(hmenu, FCIDM_SHVIEW_COPY, MF_GRAYED);
@@ -3086,6 +3087,16 @@ LRESULT CDefView::OnInitMenuPopup(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL 
     {
     case FCIDM_MENU_FILE:
         FillFileMenu();
+        break;
+    case FCIDM_MENU_EDIT:
+        {
+            SFGAOF attr = selCount ? GetSelectionAttributes(SFGAO_CANCOPY | SFGAO_CANMOVE) : 0;
+            ::EnableMenuItem(hmenu, FCIDM_SHVIEW_CUT, (attr & SFGAO_CANMOVE) ? MF_ENABLED : MF_GRAYED);
+            ::EnableMenuItem(hmenu, FCIDM_SHVIEW_COPY, (attr & SFGAO_CANCOPY) ? MF_ENABLED : MF_GRAYED);
+            ::EnableMenuItem(hmenu, FCIDM_SHVIEW_COPYTO, (attr & SFGAO_CANCOPY) ? MF_ENABLED : MF_GRAYED);
+            ::EnableMenuItem(hmenu, FCIDM_SHVIEW_MOVETO, (attr & SFGAO_CANMOVE) ? MF_ENABLED : MF_GRAYED);
+            UpdatePasteMenuCommands(hmenu, m_pSFParent);
+        }
         break;
     case FCIDM_MENU_VIEW:
     case FCIDM_SHVIEW_VIEW:

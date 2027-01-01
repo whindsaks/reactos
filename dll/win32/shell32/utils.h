@@ -32,6 +32,20 @@ SHELL_ErrorBox(CMINVOKECOMMANDINFO &cmi, UINT Error)
 }
 #endif
 
+inline WORD
+GetShellIdlistCF()
+{
+    static WORD cf = 0;
+    return cf ? cf : (cf = (WORD)RegisterClipboardFormatW(CFSTR_SHELLIDLISTW));
+}
+
+inline WORD
+GetPreferredDropEffectCF()
+{
+    static WORD cf = 0;
+    return cf ? cf : (cf = (WORD)RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT));
+}
+
 static inline BOOL
 IsEqualPersistClassID(IPersist *pPersist, REFCLSID clsid)
 {
