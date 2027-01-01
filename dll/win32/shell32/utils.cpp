@@ -1643,33 +1643,24 @@ DynamicPathCommonPrefixW(
     return ret;
 }
 
-EXTERN_C HRESULT WINAPI
-SHGetPathCchFromIDListW(LPCITEMIDLIST pidl, LPWSTR pszPath, SIZE_T cchPathMax);
-
 static HRESULT
 DynamicSHGetPathFromIDListW(
     _In_ LPCITEMIDLIST pidl,
     _Out_ CStringW& strPath)
 {
-    HRESULT hr;
-
-    for (UINT cchPath = MAX_PATH;; cchPath *= 2)
+    PWSTR pszPidl;
+    HRESULT hr = SHGetNameFromIDList(pidl, SIGDN_FILESYSPATH, &pszPidl);
+    if (SUCCEEDED(hr))
     {
-        LPWSTR lpszPath = strPath.GetBuffer(cchPath);
-        if (!lpszPath)
-            return E_OUTOFMEMORY;
-
-        hr = SHGetPathCchFromIDListW(pidl, lpszPath, cchPath);
-        strPath.ReleaseBuffer();
-
-        if (hr != E_NOT_SUFFICIENT_BUFFER)
-            break;
-
-        if (cchPath >= MAXUINT / 2)
+        hr = E_OUTOFMEMORY;
+        SIZE_T len = lstrlenW(pszPidl);
+        if (LPWSTR pszOut = strPath.GetBuffer(len))
         {
-            hr = E_FAIL;
-            break;
+            CopyMemory(pszOut, pszPidl, ++len * sizeof(*pszOut));
+            strPath.ReleaseBuffer();
+            hr = S_OK;
         }
+        SHFree(pszPidl);
     }
 
     if (FAILED(hr))

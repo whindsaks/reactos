@@ -406,7 +406,8 @@ interface IShellItem : IUnknown
         SIGDN_FILESYSPATH                  = 0x80058000,
         SIGDN_URL                          = 0x80068000,
         SIGDN_PARENTRELATIVEFORADDRESSBAR  = 0x8007c001,
-        SIGDN_PARENTRELATIVE               = 0x80080001
+        SIGDN_PARENTRELATIVE               = 0x80080001,
+        SIGDN_PARENTRELATIVEFORUI          = 0x80094001
     } SIGDN; /* & 0xFFFF => SHGDN */
 
     [v1_enum] enum _SICHINTF

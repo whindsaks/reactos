@@ -1416,92 +1416,8 @@ HRESULT WINAPI SHGetDataFromIDListW(LPSHELLFOLDER psf, LPCITEMIDLIST pidl,
     return E_INVALIDARG;
 }
 
-/*************************************************************************
- * SHGetPathFromIDListA        [SHELL32.@][NT 4.0: SHELL32.220]
- *
- * PARAMETERS
- *  pidl,   [IN] pidl
- *  pszPath [OUT] path
- *
- * RETURNS
- *  path from a passed PIDL.
- *
- * NOTES
- *    NULL returns FALSE
- *    desktop pidl gives path to desktop directory back
- *    special pidls returning FALSE
- */
-BOOL WINAPI SHGetPathFromIDListA(LPCITEMIDLIST pidl, LPSTR pszPath)
-{
-    WCHAR wszPath[MAX_PATH];
-    BOOL bSuccess;
-
-    bSuccess = SHGetPathFromIDListW(pidl, wszPath);
-    WideCharToMultiByte(CP_ACP, 0, wszPath, -1, pszPath, MAX_PATH, NULL, NULL);
-
-    return bSuccess;
-}
-
-/*************************************************************************
- * SHGetPathFromIDListW             [SHELL32.@]
- *
- * See SHGetPathFromIDListA.
- */
-HRESULT WINAPI
-SHGetPathCchFromIDListW(
-    _In_ LPCITEMIDLIST pidl,
-    _Out_writes_(cchPathMax) LPWSTR pszPath,
-    _In_ SIZE_T cchPathMax)
-{
-    HRESULT hr;
-    LPCITEMIDLIST pidlLast;
-    LPSHELLFOLDER psfFolder;
-    DWORD dwAttributes;
-    STRRET strret;
-
-    TRACE_(shell)("(pidl=%p,%p)\n", pidl, pszPath);
-    pdump(pidl);
-
-    *pszPath = UNICODE_NULL;
-    if (!pidl)
-        return E_FAIL;
-
-    hr = SHBindToParent(pidl, &IID_IShellFolder, (VOID**)&psfFolder, &pidlLast);
-    if (FAILED(hr))
-    {
-        ERR("SHBindToParent failed: %x\n", hr);
-        return hr;
-    }
-
-    dwAttributes = SFGAO_FILESYSTEM;
-    hr = IShellFolder_GetAttributesOf(psfFolder, 1, &pidlLast, &dwAttributes);
-    if (FAILED(hr) || !(dwAttributes & SFGAO_FILESYSTEM))
-    {
-        WARN("Wrong dwAttributes or GetAttributesOf failed: %x\n", hr);
-        IShellFolder_Release(psfFolder);
-        return E_FAIL;
-    }
-
-    hr = IShellFolder_GetDisplayNameOf(psfFolder, pidlLast, SHGDN_FORPARSING, &strret);
-    IShellFolder_Release(psfFolder);
-    if (FAILED(hr))
-        return hr;
-
-    hr = StrRetToBufW(&strret, pidlLast, pszPath, cchPathMax);
-
-    TRACE_(shell)("-- %s, 0x%08x\n",debugstr_w(pszPath), hr);
-    return hr;
-}
-
-BOOL WINAPI SHGetPathFromIDListW(LPCITEMIDLIST pidl, LPWSTR pszPath)
-{
-    return SUCCEEDED(SHGetPathCchFromIDListW(pidl, pszPath, MAX_PATH));
-}
-
-/*************************************************************************
- * SHGetPathFromIDListEx             [SHELL32.@]
- */
-BOOL WINAPI SHGetPathFromIDListEx(PCIDLIST_ABSOLUTE pidl, PWSTR pszPath, DWORD cchPath, GPFIDL_FLAGS uOpts)
+HRESULT
+SHELL_GetPathFromIDList(PCIDLIST_ABSOLUTE pidl, PWSTR pszPath, DWORD cchPath, GPFIDL_FLAGS uOpts)
 {
     HRESULT hr;
     LPCITEMIDLIST pidlLast;
@@ -1515,13 +1431,15 @@ BOOL WINAPI SHGetPathFromIDListEx(PCIDLIST_ABSOLUTE pidl, PWSTR pszPath, DWORD c
     if ((uOpts & ~GPFIDL_ALTNAME) != 0)
         FIXME("Unsupported flags %x\n", uOpts & ~GPFIDL_ALTNAME);
 
-    if (!pidl || !cchPath)
-        return FALSE;
+    if (!cchPath)
+        return E_INVALIDARG;
     *pszPath = '\0';
+    if (!pidl)
+        return E_INVALIDARG;
 
     hr = SHBindToParent(pidl, &IID_IShellFolder, (VOID**)&psfFolder, &pidlLast);
     if (FAILED(hr))
-        return FALSE;
+        return hr;
 
     hr = IShellFolder_GetDisplayNameOf(psfFolder, pidlLast, SHGDN_FORPARSING, &strret);
     if (SUCCEEDED(hr))
@@ -1555,7 +1473,51 @@ BOOL WINAPI SHGetPathFromIDListEx(PCIDLIST_ABSOLUTE pidl, PWSTR pszPath, DWORD c
     }
 
     TRACE_(shell)("-- %s, 0x%08lx\n",debugstr_w(pszPath), hr);
-    return SUCCEEDED(hr);
+    return hr;
+}
+
+/*************************************************************************
+ * SHGetPathFromIDListA        [SHELL32.@][NT 4.0: SHELL32.220]
+ *
+ * PARAMETERS
+ *  pidl,   [IN] pidl
+ *  pszPath [OUT] path
+ *
+ * RETURNS
+ *  path from a passed PIDL.
+ *
+ * NOTES
+ *    NULL returns FALSE
+ *    desktop pidl gives path to desktop directory back
+ *    special pidls returning FALSE
+ */
+BOOL WINAPI SHGetPathFromIDListA(LPCITEMIDLIST pidl, LPSTR pszPath)
+{
+    WCHAR wszPath[MAX_PATH];
+
+    if (SHGetPathFromIDListW(pidl, wszPath))
+        return WideCharToMultiByte(CP_ACP, 0, wszPath, -1, pszPath, MAX_PATH, NULL, NULL) != 0;
+    *pszPath = ANSI_NULL;
+    return FALSE;
+}
+
+/*************************************************************************
+ * SHGetPathFromIDListW             [SHELL32.@]
+ *
+ * See SHGetPathFromIDListA.
+ */
+
+BOOL WINAPI SHGetPathFromIDListW(LPCITEMIDLIST pidl, LPWSTR pszPath)
+{
+    return SUCCEEDED(SHELL_GetPathFromIDList(pidl, pszPath, MAX_PATH, /*GPFIDL_UNCPRINTER?*/ 0));
+}
+
+/*************************************************************************
+ * SHGetPathFromIDListEx             [SHELL32.@]
+ */
+BOOL WINAPI SHGetPathFromIDListEx(PCIDLIST_ABSOLUTE pidl, PWSTR pszPath, DWORD cchPath, GPFIDL_FLAGS uOpts)
+{
+    return SUCCEEDED(SHELL_GetPathFromIDList(pidl, pszPath, cchPath, uOpts));
 }
 
 /*************************************************************************
@@ -1664,6 +1626,19 @@ HRESULT WINAPI SHParseDisplayName(LPCWSTR pszName, IBindCtx *pbc,
     return hr;
 }
 
+static HRESULT
+SHELL_UrlCreateFromPathAlloc(PCWSTR pszPath, PWSTR *ppszUrl)
+{
+    enum { internet_max_url_length = 32 + sizeof("://") + 2048 };
+    WCHAR buf[internet_max_url_length];
+    DWORD cch = _countof(buf);
+    HRESULT hr = UrlCreateFromPathW(pszPath, buf, &cch, 0);
+    if (SUCCEEDED(hr))
+        return SHStrDupW(buf, ppszUrl);
+    *ppszUrl = NULL;
+    return hr;
+}
+
 /*************************************************************************
  * SHGetNameFromIDList             [SHELL32.@]
  */
@@ -1673,6 +1648,8 @@ HRESULT WINAPI SHGetNameFromIDList(PCIDLIST_ABSOLUTE pidl, SIGDN sigdnName, PWST
     LPCITEMIDLIST child_pidl;
     STRRET disp_name;
     HRESULT ret;
+    DWORD sfgaof;
+    PWSTR pszTemp;
 
     TRACE("%p 0x%08x %p\n", pidl, sigdnName, ppszName);
 
@@ -1680,6 +1657,7 @@ HRESULT WINAPI SHGetNameFromIDList(PCIDLIST_ABSOLUTE pidl, SIGDN sigdnName, PWST
     ret = SHBindToParent(pidl, &IID_IShellFolder, (void**)&psfparent, &child_pidl);
     if(SUCCEEDED(ret))
     {
+retry:
         switch(sigdnName)
         {
                                                 /* sigdnName & 0xffff */
@@ -1688,8 +1666,9 @@ HRESULT WINAPI SHGetNameFromIDList(PCIDLIST_ABSOLUTE pidl, SIGDN sigdnName, PWST
         case SIGDN_PARENTRELATIVEEDITING:       /* SHGDN_INFOLDER | SHGDN_FOREDITING */
         case SIGDN_DESKTOPABSOLUTEPARSING:      /* SHGDN_FORPARSING */
         case SIGDN_DESKTOPABSOLUTEEDITING:      /* SHGDN_FOREDITING | SHGDN_FORADDRESSBAR*/
-        case SIGDN_PARENTRELATIVEFORADDRESSBAR: /* SIGDN_INFOLDER | SHGDN_FORADDRESSBAR */
+        case SIGDN_PARENTRELATIVEFORADDRESSBAR: /* SIGDN_INFOLDER | SHGDN_FORADDRESSBAR | SHGDN_FORPARSING */
         case SIGDN_PARENTRELATIVE:              /* SIGDN_INFOLDER */
+        case SIGDN_PARENTRELATIVEFORUI:         /* SIGDN_INFOLDER | SHGDN_FORADDRESSBAR */
 
             disp_name.uType = STRRET_WSTR;
             ret = IShellFolder_GetDisplayNameOf(psfparent, child_pidl,
@@ -1701,20 +1680,31 @@ HRESULT WINAPI SHGetNameFromIDList(PCIDLIST_ABSOLUTE pidl, SIGDN sigdnName, PWST
             break;
 
         case SIGDN_FILESYSPATH:
-            *ppszName = CoTaskMemAlloc(sizeof(WCHAR)*MAX_PATH);
-            if(SHGetPathFromIDListW(pidl, *ppszName))
+            sfgaof = SFGAO_FILESYSTEM;
+            ret = IShellFolder_GetAttributesOf(psfparent, 1, &child_pidl, &sfgaof);
+            if (SUCCEEDED(ret) && (sfgaof & SFGAO_FILESYSTEM))
             {
-                TRACE("Got string %s\n", debugstr_w(*ppszName));
-                ret = S_OK;
+                sigdnName = SIGDN_DESKTOPABSOLUTEPARSING;
+                goto retry;
             }
-            else
-            {
-                CoTaskMemFree(*ppszName);
-                ret = E_INVALIDARG;
-            }
+            ret = E_INVALIDARG;
             break;
 
         case SIGDN_URL:
+            if (SUCCEEDED(ret = SHGetNameFromIDList(pidl, SIGDN_DESKTOPABSOLUTEPARSING, &pszTemp)))
+            {
+                if (UrlIsW(pszTemp, URLIS_URL))
+                {
+                    *ppszName = pszTemp;
+                }
+                else
+                {
+                    ret = SHELL_UrlCreateFromPathAlloc(pszTemp, ppszName);
+                    SHFree(pszTemp);
+                }
+            }
+            break;
+
         default:
             FIXME("Unsupported SIGDN %x\n", sigdnName);
             ret = E_FAIL;

@@ -279,6 +279,17 @@ SHGetPathFromIDListW(
 
 #define SHGetPathFromIDList WINELIB_NAME_AW(SHGetPathFromIDList)
 
+#if (NTDDI_VERSION >= NTDDI_VISTA) || defined(_SHELL32_)
+_Success_(return != 0)
+BOOL
+WINAPI
+SHGetPathFromIDListEx(
+    _In_ PCIDLIST_ABSOLUTE pidl,
+    _Out_writes_(cchPath) PWSTR pszPath,
+    _In_ DWORD cchPath,
+    _In_opt_ GPFIDL_FLAGS uOpts);
+#endif
+
 INT          WINAPI SHHandleUpdateImage(_In_ PCIDLIST_ABSOLUTE);
 
 HRESULT
